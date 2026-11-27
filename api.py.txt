@@ -1,0 +1,47 @@
+"""GET /api/products для варианта training_wood_09."""
+from decimal import Decimal
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+import psycopg2
+
+from settings import DB
+
+app = FastAPI(title="Мастерская Ясень API")
+
+
+@app.get("/api/products")
+def get_products():
+    try:
+        with psycopg2.connect(**DB) as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT code, name, price FROM public.products ORDER BY code"
+            )
+            rows = cur.fetchall()
+
+        data = []
+        for code, name, price in rows:
+            if isinstance(price, Decimal):
+                price = float(price)
+            data.append({
+                "code": code,
+                "display_name": f"{code} — {name}",  # длинное тире
+                "price": price,
+            })
+        return data
+
+    except Exception:
+        # Без текста исключения и без пароля
+        return JSONResponse(
+            status_code=500,
+            content={"error": "База данных недоступна"},
+        )
+
+
+
+
+
+
+
+pip install fastapi uvicorn psycopg2-binary
+uvicorn api:app --host 0.0.0.0 --port 8000

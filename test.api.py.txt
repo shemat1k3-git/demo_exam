@@ -1,0 +1,77 @@
+"""Тесты для GET /api/products."""
+import pytest
+import psycopg2
+from fastapi.testclient import TestClient
+
+import api
+from api import app
+from settings import DB
+
+client = TestClient(app)
+
+
+# ---------- вспомогательное ----------
+
+def _count_products() -> int:
+    """Сколько строк в products — чтобы проверить полноту выдачи."""
+    with psycopg2.connect(**DB) as conn, conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM public.products")
+        return cur.fetchone()[0]
+
+
+# ---------- успешный ответ ----------
+
+def test_status_200_and_json():
+    response = client.get("/api/products")
+    assert response.status_code == 200
+    assert "application/json" in response.headers["content-type"]
+
+
+def test_is_list():
+    response = client.get("/api/products")
+    assert isinstance(response.json(), list)
+
+
+def test_fields_and_types():
+    data = client.get("/api/products").json()
+    for item in data:
+        assert set(item.keys()) == {"code", "display_name", "price"}
+        assert isinstance(item["code"], str)
+        assert isinstance(item["display_name"], str)
+        assert isinstance(item["price"], (int, float))
+
+
+def test_completeness():
+    """Количество записей в ответе = количеству в БД."""
+    data = client.get("/api/products").json()
+    assert len(data) == _count_products()
+
+
+def test_display_name_format():
+    """display_name = '<code> — <name>' с длинным тире."""
+    data = client.get("/api/products").json()
+    for item in data:
+        assert item["display_name"].startswith(item["code"] + " — ")
+
+
+def test_order_by_code():
+    codes = [i["code"] for i in client.get("/api/products").json()]
+    assert codes == sorted(codes)
+
+
+def test_price_non_negative():
+    for item in client.get("/api/products").json():
+        assert item["price"] >= 0
+
+
+# ---------- 500 при ошибке БД ----------
+
+def test_database_error_returns_500(monkeypatch):
+    """
+    Не останавливаем PostgreSQL: подменяем имя БД на несуществующее,
+    чтобы psycopg2 не смог подключиться.
+    """
+    monkeypatch.setitem(DB, "dbname", "no_such_db_12345")
+    response = client.get("/api/products")
+    assert response.status_code == 500
+    assert response.json() == {"error": "База данных недоступна"}

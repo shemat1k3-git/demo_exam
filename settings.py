@@ -1,10 +1,10 @@
-# Подставь свои данные PostgreSQL и название из варианта
+# Данные PostgreSQL, а не пароль пользователя сайта.
 DB = {
     "host": "127.0.0.1",
     "port": 5432,
-    "dbname": "ИМЯ_БАЗЫ_ИЗ_ВАРИАНТА",
+    "dbname": "training_wood_08",
     "user": "postgres",
-    "password": "ПАРОЛЬ_POSTGRESQL",
+    "password": "87654321",
     "connect_timeout": 5,
 }
-COMPANY = "Название мастерской из варианта"
+COMPANY = 'Мастерская «Ясень»'
