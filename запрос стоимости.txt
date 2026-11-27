@@ -1,0 +1,35 @@
+WITH unit_cost AS (
+    -- материалы
+    SELECT s.product_code, SUM(s.quantity * m.price) AS cost
+    FROM public.specifications s
+    JOIN public.materials m ON m.code = s.material_code
+    GROUP BY s.product_code
+    UNION ALL
+    -- операции
+    SELECT po.product_code, SUM(po.quantity * o.price) AS cost
+    FROM public.product_operations po
+    JOIN public.operations o ON o.code = po.operation_code
+    GROUP BY po.product_code
+),
+prod_cost AS (
+    SELECT product_code, SUM(cost) AS unit_cost
+    FROM unit_cost
+    GROUP BY product_code
+),
+order_sums AS (
+    SELECT oi.order_number,
+           SUM(oi.quantity * oi.price) AS sale_total,
+           SUM(oi.quantity * pc.unit_cost) AS production_total
+    FROM public.order_items oi
+    JOIN prod_cost pc ON pc.product_code = oi.product_code
+    GROUP BY oi.order_number
+)
+SELECT o.order_number,
+       o.order_date,
+       c.name AS customer_name,
+       ROUND(os.sale_total, 2) AS sale_total,
+       ROUND(os.production_total, 2) AS production_total
+FROM public.orders o
+JOIN public.customers c ON c.id = o.customer_id
+JOIN order_sums os ON os.order_number = o.order_number
+ORDER BY o.order_number;
